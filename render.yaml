@@ -1,12 +1,15 @@
 services:
-  - type: pserv
+  - type: web
     name: bloodstock-optimizer
     runtime: docker
     region: oregon
-    plan: starter
+    plan: free
     dockerContext: .
     dockerfilePath: ./optimizer/Dockerfile
+    healthCheckPath: /health
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: INTERNAL_SECRET
         generateValue: true
       - key: SHARED_RULES_PATH
@@ -16,7 +19,7 @@ services:
     name: bloodstock-api
     runtime: docker
     region: oregon
-    plan: starter
+    plan: free
     dockerContext: .
     dockerfilePath: ./api/Dockerfile
     healthCheckPath: /health
@@ -31,11 +34,11 @@ services:
         generateValue: true
       - key: INTERNAL_SECRET
         fromService:
-          type: pserv
+          type: web
           name: bloodstock-optimizer
           envVarKey: INTERNAL_SECRET
       - key: OPTIMIZER_URL
-        value: http://bloodstock-optimizer:8000
+        value: https://bloodstock-optimizer.onrender.com
       - key: CORS_ORIGIN
         sync: false
       - key: SHARED_RULES_PATH

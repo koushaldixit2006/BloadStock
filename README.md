@@ -147,45 +147,50 @@ cd optimizer && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 cd api && npm run dev
 ```
 
-### Deploying the frontend to Netlify and backend to Render
+### Free-tier deployment to Netlify and Render
 
 The React app calls only the Node.js API. The Node API uses MongoDB for persistent
 state and calls the Python optimizer for recommendations; if the optimizer is
 unavailable, the API falls back to its built-in baseline planner. `api-spring/`
 is an alternative implementation and is not used by this frontend or the
-Node.js API.
+Node.js API. This Blueprint uses Render Free web services; the optimizer is
+publicly reachable, but its planning endpoints require the generated internal
+secret.
 
-#### Render backend
+#### Render backend (Free)
 
-1. Create a MongoDB Atlas cluster on a tier that supports multi-document
-   transactions (don't assume the free/shared tier supports them). Atlas
-   clusters use a replica-set topology, so a supported Atlas cluster can
-   replace the local single-node `rs0` replica set. Create a database user and
-   copy the TLS `mongodb+srv://` connection string for the `bloodstock`
-   database. Configure Atlas Network Access for Render's outbound addresses;
-   do not make the database world-accessible.
-2. In Render, create a Blueprint from this repository and deploy `render.yaml`.
-   It defines the private optimizer service and public Node API. The API uses
-   an HTTP `/health` check; the optimizer image has its own health check and
-   Render uses its default TCP probe for the private service. Keep both in the
-   same region. The API health check stays unhealthy until it can connect to
-   MongoDB.
-3. Set the Blueprint's prompted values in Render:
+1. Create the Netlify site first and note its `netlify.app` origin; API calls
+   won't work until the Render API is deployed and configured below.
+2. Use a MongoDB Atlas tier that supports multi-document transactions. Atlas
+   clusters use replica-set topology, but confirm transactions are included in
+   the specific free tier before relying on it; the API's reservation commits
+   require them. Create a database user and copy the TLS `mongodb+srv://`
+   connection string for the `bloodstock` database. Configure Atlas Network
+   Access for Render's outbound addresses; do not make the database
+   world-accessible.
+3. In Render, create a Blueprint from this repository and deploy `render.yaml`.
+   It defines the public optimizer and Node API as Free web services with
+   `/health` checks. Both can spin down after inactivity and take about a
+   minute to wake; the API also waits on MongoDB for its health check.
+4. Set the Blueprint's prompted values in Render:
    - `MONGODB_URI`: the Atlas connection string; URL-encode special characters
      in the database username/password.
    - `CORS_ORIGIN`: the exact Netlify site origin, e.g.
      `https://your-site.netlify.app` (no path or trailing slash).
    Render generates separate `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`
    values and generates `INTERNAL_SECRET` on the optimizer, which it shares
-   with the API. Copy the API service URL, which ends in `.onrender.com`.
-4. Seed synthetic demo data only if wanted, by running `cd api && npm run seed`
+   with the API. Copy the generated API URL. If Render assigns a different
+   optimizer hostname, update `OPTIMIZER_URL` in the API service settings.
+5. Seed synthetic demo data only if wanted, by running `cd api && npm run seed`
    locally against the Atlas URI. The repository's documented demo accounts
    have fixed passwords; change or remove them before making a demo publicly
    accessible.
 
-The Render services use the `starter` plan so the private optimizer can be
-reached by the API and the API does not sleep. Review the plan and pricing in
-Render before deploying; deployment was not initiated from this repository.
+Render Free instances have usage limits and may be suspended after exceeding
+included quotas. This setup does not select paid compute plans; check your
+account's spend controls before deploying. If you require a strict zero-cost
+ceiling, ensure billing is disabled or a zero spend limit is enforced;
+included-quota overages can otherwise incur charges.
 
 #### Netlify frontend
 

@@ -16,7 +16,12 @@ from .feasibility import evaluate_all_candidates, get_route_details
 from .planner import solve_baseline, solve_optimized
 from .rules import is_compatible, get_safety_margin_minutes
 
-INTERNAL_SECRET = os.environ.get("INTERNAL_SECRET", "bloodstock-dev-secret-key-32chars-min")
+NODE_ENV = os.environ.get("NODE_ENV", "development")
+INTERNAL_SECRET = os.environ.get("INTERNAL_SECRET")
+if not INTERNAL_SECRET:
+    if NODE_ENV == "production":
+        raise RuntimeError("INTERNAL_SECRET must be configured in production")
+    INTERNAL_SECRET = "bloodstock-dev-secret-key-32chars-min"
 
 app = FastAPI(
     title="BloodStock Optimizer Service",
