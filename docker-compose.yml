@@ -30,8 +30,8 @@ services:
 
   optimizer:
     build:
-      context: ./optimizer
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: optimizer/Dockerfile
     container_name: bloodstock-optimizer
     restart: unless-stopped
     ports:
@@ -53,8 +53,8 @@ services:
 
   api:
     build:
-      context: ./api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: api/Dockerfile
     container_name: bloodstock-api
     restart: unless-stopped
     ports:

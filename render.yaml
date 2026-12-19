@@ -1,0 +1,42 @@
+services:
+  - type: pserv
+    name: bloodstock-optimizer
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerContext: .
+    dockerfilePath: ./optimizer/Dockerfile
+    envVars:
+      - key: INTERNAL_SECRET
+        generateValue: true
+      - key: SHARED_RULES_PATH
+        value: /app/shared/rules.json
+
+  - type: web
+    name: bloodstock-api
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerContext: .
+    dockerfilePath: ./api/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: INTERNAL_SECRET
+        fromService:
+          type: pserv
+          name: bloodstock-optimizer
+          envVarKey: INTERNAL_SECRET
+      - key: OPTIMIZER_URL
+        value: http://bloodstock-optimizer:8000
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SHARED_RULES_PATH
+        value: /app/shared/rules.json

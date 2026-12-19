@@ -147,6 +147,61 @@ cd optimizer && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 cd api && npm run dev
 ```
 
+### Deploying the frontend to Netlify and backend to Render
+
+The React app calls only the Node.js API. The Node API uses MongoDB for persistent
+state and calls the Python optimizer for recommendations; if the optimizer is
+unavailable, the API falls back to its built-in baseline planner. `api-spring/`
+is an alternative implementation and is not used by this frontend or the
+Node.js API.
+
+#### Render backend
+
+1. Create a MongoDB Atlas cluster on a tier that supports multi-document
+   transactions (don't assume the free/shared tier supports them). Atlas
+   clusters use a replica-set topology, so a supported Atlas cluster can
+   replace the local single-node `rs0` replica set. Create a database user and
+   copy the TLS `mongodb+srv://` connection string for the `bloodstock`
+   database. Configure Atlas Network Access for Render's outbound addresses;
+   do not make the database world-accessible.
+2. In Render, create a Blueprint from this repository and deploy `render.yaml`.
+   It defines the private optimizer service and public Node API. The API uses
+   an HTTP `/health` check; the optimizer image has its own health check and
+   Render uses its default TCP probe for the private service. Keep both in the
+   same region. The API health check stays unhealthy until it can connect to
+   MongoDB.
+3. Set the Blueprint's prompted values in Render:
+   - `MONGODB_URI`: the Atlas connection string; URL-encode special characters
+     in the database username/password.
+   - `CORS_ORIGIN`: the exact Netlify site origin, e.g.
+     `https://your-site.netlify.app` (no path or trailing slash).
+   Render generates separate `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`
+   values and generates `INTERNAL_SECRET` on the optimizer, which it shares
+   with the API. Copy the API service URL, which ends in `.onrender.com`.
+4. Seed synthetic demo data only if wanted, by running `cd api && npm run seed`
+   locally against the Atlas URI. The repository's documented demo accounts
+   have fixed passwords; change or remove them before making a demo publicly
+   accessible.
+
+The Render services use the `starter` plan so the private optimizer can be
+reached by the API and the API does not sleep. Review the plan and pricing in
+Render before deploying; deployment was not initiated from this repository.
+
+#### Netlify frontend
+
+1. Import the repository into Netlify. `netlify.toml` configures `npm run build`
+   and publishes `dist`; `public/_redirects` routes client-side paths to the
+   React entry point.
+2. Set the Netlify environment variable `VITE_API_URL` to
+   `https://<your-bloodstock-api>.onrender.com/api/v1`, then trigger a deploy.
+   This is a public API URL, not a secret. The Netlify origin must exactly
+   match the API's `CORS_ORIGIN`.
+3. Visit the generated Netlify URL and verify the API responds at
+   `https://<your-bloodstock-api>.onrender.com/health`.
+
+The API and optimizer secrets belong only in Render's environment settings;
+the database URI must never be added to Netlify or committed to the repository.
+
 ### Running Test Suites
 ```bash
 # Run API Jest test suite (9 suites, 38 tests including 50-request concurrency race)
